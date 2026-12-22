@@ -30,6 +30,9 @@ type Config struct {
 	Version         string
 	Output          io.Writer
 	Interactive     bool
+	// OnSnapshot must return quickly; it runs in the measurement loop after
+	// state has been copied and unlocked.
+	OnSnapshot func(Snapshot)
 }
 
 // Snapshot is the complete state consumed by the browser dashboard.
@@ -83,6 +86,9 @@ func New(config Config, requestStop func()) (*Application, error) {
 		subscribers:   make(map[chan []byte]struct{}),
 	}
 	application.latest = application.snapshot(startedAt, true)
+	if application.config.OnSnapshot != nil {
+		application.config.OnSnapshot(cloneSnapshot(application.latest, false))
+	}
 	return application, nil
 }
 
@@ -142,6 +148,9 @@ func (a *Application) measure(ctx context.Context) {
 	a.stateMu.Unlock()
 
 	a.printStatus(snapshot)
+	if a.config.OnSnapshot != nil {
+		a.config.OnSnapshot(snapshot)
+	}
 	payload, err := json.Marshal(snapshot)
 	if err == nil {
 		a.publish(payload)

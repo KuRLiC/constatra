@@ -12,6 +12,21 @@ Copy or click it. When using `--no-browser`, this is expected behavior.
 
 On a minimal Linux installation, automatic launch generally needs `xdg-open` and a graphical session. This is not required when opening the URL manually.
 
+## The Windows tray icon is not visible
+
+First confirm that the native Windows `.exe` is running. The Linux executable under WSL can open a Windows browser, but it cannot register a native Windows notification-area icon.
+
+Windows commonly places a newly registered icon in the taskbar overflow panel. Open the overflow panel and, if desired, use Windows taskbar settings to keep Constàtra visible in the main notification area.
+
+Other checks:
+
+1. confirm the application was not started with `--no-tray`;
+2. look for a console message beginning with `Windows tray icon is unavailable`;
+3. verify the process is still running and the dashboard URL works;
+4. restart the application if Explorer was in the middle of restarting during startup.
+
+The icon should restore itself after a later Explorer/taskbar restart. Left-click or keyboard activation opens the dashboard. Right-click exposes **Open Dashboard** and **Stop Constàtra**.
+
 ## WSL is running, but Windows cannot reach the page
 
 Try these checks in order:

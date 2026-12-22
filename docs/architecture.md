@@ -18,6 +18,7 @@ Constàtra is a single-process local application with an embedded browser interf
 │  scheduler → probe engine → rolling history → quality model │
 │                                         │                   │
 │                                         ├─ console renderer │
+│                                         ├─ Windows tray UI  │
 │                                         └─ JSON/SSE API     │
 │                                                │            │
 │  embedded HTML/CSS/JS ← local HTTP server ─────┘            │
@@ -42,7 +43,9 @@ The executable entry point is responsible for:
 - launching the default browser on Linux, Windows, or Windows-from-WSL;
 - handling signals and graceful shutdown.
 
-Platform-specific behavior is confined to browser launch. The measurement engine itself uses portable Go networking APIs.
+Platform-specific behavior is confined to browser launch and the optional notification-area controller. The measurement engine itself uses portable Go networking APIs.
+
+The entry point also starts the platform tray controller. On native Windows it owns the hidden notification window and receives copied RIGHT NOW snapshots through a nonblocking update call. Other platforms use a no-op controller.
 
 ### `internal/probe`
 
@@ -85,6 +88,22 @@ The initial page receives a random shutdown token. JavaScript then:
 6. sends the token when the user selects **Stop**.
 
 Server-Sent Events fit this application because updates are one-way, ordered, small, and infrequent. They also reconnect automatically in browsers.
+
+### `internal/tray`
+
+The common tray package renders dependency-free 32×32 status icon bitmaps and technical tooltip text. Each state has both a distinct color and a distinct shape: four-to-one signal bars for EXCELLENT through CRITICAL, an X for OFFLINE, and an ellipsis for CHECKING.
+
+The Windows implementation uses build-tagged standard-library Win32 calls. It:
+
+- runs a hidden top-level window and message loop on a locked OS thread;
+- adds the icon with `Shell_NotifyIconW` and selects notification behavior version 4;
+- modifies the tooltip every snapshot and replaces the icon only when the quality level changes;
+- opens the dashboard on primary activation;
+- shows an **Open Dashboard** / **Stop Constàtra** context menu;
+- removes and destroys native icon resources during graceful shutdown;
+- listens for `TaskbarCreated` and restores the icon after an Explorer/taskbar restart.
+
+Snapshot delivery occurs only after application state is copied and unlocked. Tray updates post a window message and return immediately, so native UI work cannot delay network measurements.
 
 ## Runtime sequence
 
@@ -148,6 +167,8 @@ Browser launch strategies are:
 - Linux desktop: use `xdg-open` when available.
 
 Browser launch is best-effort. Its failure never stops measurement; the resolved URL remains visible and usable in the terminal.
+
+Native Windows starts the notification-area controller unless `--no-tray` is supplied. Linux and WSL builds use the no-op implementation; WSL browser integration does not make a Linux process a native Windows notification-area application.
 
 ## Build properties
 

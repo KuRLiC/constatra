@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/KuRLiC/constatra/internal/app"
+	"github.com/KuRLiC/constatra/internal/tray"
 )
 
 var version = "dev"
@@ -32,6 +33,7 @@ type options struct {
 	stabilityWindow  time.Duration
 	historyWindow    time.Duration
 	disableBrowser   bool
+	disableTray      bool
 	printVersionOnly bool
 }
 
@@ -65,6 +67,23 @@ func run() error {
 	defer stopSignals()
 	ctx, cancel := context.WithCancel(signalContext)
 	defer cancel()
+	trayController := tray.Disabled()
+	if !options.disableTray {
+		startedTray, trayErr := tray.Start(tray.Config{
+			OpenDashboard: func() {
+				if browserErr := openBrowser(url); browserErr != nil {
+					fmt.Printf("Could not open the dashboard from the tray: %v\n", browserErr)
+				}
+			},
+			RequestStop: cancel,
+		})
+		if trayErr != nil {
+			fmt.Printf("Windows tray icon is unavailable: %v\n", trayErr)
+		} else {
+			trayController = startedTray
+		}
+	}
+	defer trayController.Close()
 
 	application, err := app.New(app.Config{
 		Interval:        options.interval,
@@ -77,6 +96,14 @@ func run() error {
 		Version:         version,
 		Output:          os.Stdout,
 		Interactive:     isTerminal(os.Stdout),
+		OnSnapshot: func(snapshot app.Snapshot) {
+			trayController.Update(tray.Status{
+				Level:        string(snapshot.Immediate.Level),
+				Label:        snapshot.Immediate.Label,
+				P90LatencyMS: snapshot.Immediate.P90LatencyMS,
+				LossPct:      snapshot.Immediate.LossPct,
+			})
+		},
 	}, cancel)
 	if err != nil {
 		return err
@@ -134,6 +161,7 @@ func parseFlags() options {
 	flag.DurationVar(&options.stabilityWindow, "stability-window", 30*time.Second, "rolling window for STABILITY")
 	flag.DurationVar(&options.historyWindow, "history", 15*time.Minute, "amount of chart history retained in memory")
 	flag.BoolVar(&options.disableBrowser, "no-browser", false, "do not open the dashboard automatically")
+	flag.BoolVar(&options.disableTray, "no-tray", false, "disable the native Windows notification-area icon")
 	flag.BoolVar(&options.printVersionOnly, "version", false, "print the version and exit")
 	flag.Parse()
 	return options

@@ -29,6 +29,8 @@ Two large indicators serve different decisions:
 
 Below them, a 2-, 5-, or 15-minute chart shows latency and missed probes. Technical details include p90 round-trip time, jitter, probe loss, availability, score, per-target results, update interval, and process uptime.
 
+The native Windows executable also adds a real-time notification-area icon. Its color and shape follow **RIGHT NOW**, while its tooltip shows the current state, p90 latency, and probe loss. Left-click opens the dashboard; right-click provides **Open Dashboard** and **Stop Constàtra**.
+
 ## How measurement works
 
 Constàtra makes concurrent TCP connection attempts to several independent, highly available endpoints. A successful TCP handshake supplies a latency observation; a timeout or failed connection counts as a missed probe and degrades the score.
@@ -154,6 +156,10 @@ From PowerShell or Command Prompt:
 
 Windows Defender Firewall normally permits outbound TCP connections without a prompt. Constàtra listens only on the loopback interface by default, so it does not expose the dashboard to the LAN.
 
+The Windows build shows a notification-area icon by default. Windows can initially place new icons in the taskbar overflow panel; the user can promote it to the always-visible area through normal taskbar settings. Disable it when needed with `--no-tray`.
+
+The icon is available only when running the native Windows `.exe`. A Linux binary running under WSL cannot create a Windows notification-area icon, even though its dashboard can open in a Windows browser. See [Windows notification-area integration](docs/windows-tray.md).
+
 ## WSL and a Windows browser
 
 Running the Linux binary inside WSL while viewing the dashboard in a Windows browser is a supported workflow:
@@ -182,6 +188,7 @@ constatra [options]
   --host string                 Loopback listen IP (default "127.0.0.1")
   --port int                    Local HTTP port; 0 chooses a free port (default 0)
   --no-browser                  Do not open the dashboard automatically
+  --no-tray                     Disable the native Windows notification-area icon
   --targets string              Comma-separated probe targets
   --probe-port int              TCP port used by probes (default 443)
   --interval duration           Time between samples (default 1s)
@@ -251,6 +258,7 @@ Project documentation:
 - [Measurement and quality model](docs/quality-model.md)
 - [Setup, build, and run scripts](docs/scripts.md)
 - [Versioning and GitHub releases](docs/versioning.md)
+- [Windows notification-area integration](docs/windows-tray.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
 ## Current limitations

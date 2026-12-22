@@ -74,6 +74,7 @@ RIGHT NOW uses time-based fast-offline behavior. STABILITY deliberately retains 
 - `internal/quality/`: pure rolling-window statistics, scoring, labels, warm-up, and offline logic.
 - `internal/app/`: history ownership, snapshots, console output, HTTP API, SSE fan-out, shutdown, and security headers.
 - `internal/webui/`: embedded HTML, CSS, and dependency-free JavaScript dashboard.
+- `internal/tray/`: common status icon rendering plus build-tagged native Windows notification-area integration.
 - `scripts/`: local toolchain, versioning, build, run, and release automation.
 - `.github/workflows/release.yml`: tag and GitHub Release automation driven by committed `VERSION` changes.
 - `docs/`: architecture, scoring, scripts, troubleshooting, and version/release contracts.
@@ -366,6 +367,7 @@ When changing a flag, default, endpoint, route, score, asset name, toolchain ver
 - Random local port selection uses the actual listener bound to port `0`; never probe a free port and reopen it later.
 - Browser launch is best-effort and must not stop measurement.
 - WSL detection must occur before the generic Linux browser path.
+- Native Windows tray updates must remain nonblocking, use copied snapshots, restore after `TaskbarCreated`, and release every HICON/menu/window resource on shutdown.
 - The Stop endpoint remains POST-only and token-protected.
 - Keep CSP, `nosniff`, frame denial, and no-referrer headers.
 - No persistent user network history by default.

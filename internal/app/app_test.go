@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -88,6 +89,48 @@ func TestEventStreamStopsWithApplication(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("SSE subscriber was not removed after stop")
+}
+
+func TestSnapshotCallbackReceivesInitialAndMeasuredState(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		connection, acceptErr := listener.Accept()
+		if acceptErr == nil {
+			_ = connection.Close()
+		}
+	}()
+
+	snapshots := make(chan Snapshot, 2)
+	application, err := New(Config{
+		Interval:        time.Second,
+		ImmediateWindow: 3 * time.Second,
+		StabilityWindow: 30 * time.Second,
+		HistoryWindow:   15 * time.Minute,
+		Targets:         []string{"127.0.0.1"},
+		Port:            listener.Addr().(*net.TCPAddr).Port,
+		Timeout:         200 * time.Millisecond,
+		Version:         "test",
+		OnSnapshot: func(snapshot Snapshot) {
+			snapshots <- snapshot
+		},
+	}, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	initial := <-snapshots
+	if initial.Immediate.Level != quality.Checking {
+		t.Fatalf("expected initial checking state, got %s", initial.Immediate.Level)
+	}
+	application.measure(context.Background())
+	measured := <-snapshots
+	if measured.Latest == nil || measured.Latest.LossPct != 0 {
+		t.Fatalf("expected successful measured snapshot, got %#v", measured.Latest)
+	}
 }
 
 func newTestApplication(t *testing.T, stop func()) *Application {
